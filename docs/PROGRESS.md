@@ -82,6 +82,21 @@ So the official split **does mix every event across train, valid and test** (as 
 and Bolivia is kept apart as a separate held-out test set. 252 + 89 + 90 + 15 = 446.
 A full per-event breakdown will be written to `results/splits/` in Step 2.
 
+### Downloader: `scripts/download_data.py`
+
+- Uses only the Python standard library and public HTTPS, so it needs no Google
+  account, no gsutil and no installed requirements.
+- Fetches `S1Hand/`, `LabelHand/` and the four split CSVs into `--out`.
+- Resumable: it skips files whose local size matches the bucket, writes to `.part` first
+  and renames only once complete, and retries with back-off.
+- `--sample N` picks N tiles round-robin across events (deterministic), so a small
+  local sample still covers many events. `--dry-run` lists without downloading.
+- Tested locally: `--sample 10` fetched 24 files (16.2 MB); re-running skipped all 24.
+  `--sample 11` then fetched just 2 more files.
+
+**Local sample on this PC:** 11 tiles, one per event (17.6 MB), in
+`data/sen1floods11/` (git-ignored). The full dataset is downloaded only on Colab.
+
 ## Open questions for Hamad / supervisor
 
 1. **Pakistan in Sen1Floods11.** Pakistan has 28 hand-labelled tiles. RQ 5.3 must change

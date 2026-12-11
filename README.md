@@ -27,8 +27,8 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 
-# Fetch a small sample (about 10 tiles) for smoke tests. Never the full dataset locally.
-python scripts/download_data.py --out data/sen1floods11 --sample 10
+# Fetch a small sample for smoke tests. Never the full dataset locally.
+python scripts/download_data.py --out data/sen1floods11 --sample 11   # one tile per event
 ```
 
 Further commands (smoke training, tests, demo) are added here as each step lands.
