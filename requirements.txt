@@ -1,0 +1,22 @@
+# Core deep-learning stack
+torch
+segmentation-models-pytorch
+
+# Geospatial I/O and numerics
+rasterio
+numpy
+pandas
+
+# Config, plotting, progress bars
+pyyaml
+matplotlib
+tqdm
+
+# Tests
+pytest
+
+# Web demo (CPU inference)
+fastapi
+uvicorn
+python-multipart
+pillow
