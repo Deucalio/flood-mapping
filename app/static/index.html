@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flood Extent Mapping from Sentinel-1 SAR</title>
+<style>
+  /* Plain CSS, no external resources: the demo must work offline. */
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #1d2330; --muted: #5d6677; --line: #dde1e8;
+    --accent: #0a6ebd; --water: #0096ff; --truth: #00c878; --warn: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: #12324f; color: #fff; padding: 18px 28px; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  header p { margin: 4px 0 0; color: #c6d4e3; font-size: 13px; }
+  main { max-width: 1280px; margin: 0 auto; padding: 22px 28px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; margin-bottom: 18px; }
+  .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  #drop { flex: 1 1 360px; border: 2px dashed #b8c2d0; border-radius: 8px; padding: 18px; text-align: center;
+          color: var(--muted); cursor: pointer; transition: background .15s, border-color .15s; }
+  #drop.over { background: #eaf3fb; border-color: var(--accent); }
+  button { font: inherit; border: 1px solid var(--accent); background: #fff; color: var(--accent);
+           border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+  button:hover { background: #eaf3fb; }
+  button:disabled { opacity: .5; cursor: default; }
+  .samples { display: flex; flex-wrap: wrap; gap: 8px; }
+  #status { font-size: 13px; color: var(--muted); }
+  #status.error { color: var(--warn); }
+  .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  figure { margin: 0; }
+  figure img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #1d2330; border-radius: 6px; image-rendering: pixelated; }
+  figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .stat { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+  .stat .label { font-size: 12px; color: var(--muted); }
+  .stat .value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stat.primary { border-color: var(--accent); background: #f2f8fd; }
+  .stat.primary .value { color: var(--accent); font-size: 28px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  #results { display: none; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #b8c2d0; border-top-color: var(--accent);
+             border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Flood Extent Mapping from Sentinel-1 SAR Imagery</h1>
+  <p>U-Net (ResNet-34) trained on Sen1Floods11. Upload a Sentinel-1 GeoTIFF (band 1 = VV, band 2 = VH, in dB) to map flood water and its area. Runs on CPU.</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>1. Choose a tile</h2>
+    <div class="row">
+      <label id="drop" for="file">
+        <strong>Drop a GeoTIFF here</strong> or click to browse
+        <input id="file" type="file" accept=".tif,.tiff" hidden>
+      </label>
+      <div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:6px">or run a bundled sample (official test split, with hand label):</div>
+        <div class="samples" id="samples"></div>
+      </div>
+    </div>
+    <p id="status">Checking model…</p>
+  </section>
+
+  <section class="card" id="results">
+    <h2 id="result-title">2. Result</h2>
+    <div class="stats" id="stats"></div>
+    <div class="panels" style="margin-top:16px">
+      <figure><img id="img-input" alt="Input VV backscatter"><figcaption>Input: VV backscatter (dark = smooth surfaces such as water)</figcaption></figure>
+      <figure><img id="img-overlay" alt="Predicted water"><figcaption><span class="swatch" style="background:var(--water)"></span>Predicted flood water</figcaption></figure>
+      <figure id="fig-truth" style="display:none"><img id="img-truth" alt="Hand label"><figcaption><span class="swatch" style="background:var(--truth)"></span>Ground truth (Sen1Floods11 hand label)</figcaption></figure>
+    </div>
+    <p class="note" id="note"></p>
+  </section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const fmt = (x, d = 2) => (x === null || x === undefined) ? "–" : Number(x).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+
+  function setStatus(text, isError = false, busy = false) {
+    $("status").className = isError ? "error" : "";
+    $("status").innerHTML = (busy ? '<span class="spinner"></span>' : "") + text;
+  }
+
+  function setBusy(busy) {
+    document.querySelectorAll("button").forEach((b) => (b.disabled = busy));
+  }
+
+  async function checkStatus() {
+    const s = await (await fetch("/api/status")).json();
+    if (!s.model_loaded) { setStatus(s.error, true); return; }
+    const m = s.model;
+    setStatus(`Model ready: ${m.run_name} (${m.protocol} protocol), checkpoint ${m.checkpoint}, best epoch ${m.best_epoch}.`);
+  }
+
+  async function loadSamples() {
+    const list = await (await fetch("/api/samples")).json();
+    $("samples").innerHTML = "";
+    for (const s of list) {
+      const b = document.createElement("button");
+      b.textContent = s.tile_id.replace("_", " #");
+      b.onclick = () => run(fetch(`/api/samples/${s.tile_id}`, { method: "POST" }), s.tile_id);
+      $("samples").appendChild(b);
+    }
+  }
+
+  async function run(request, name) {
+    setBusy(true);
+    setStatus(`Running the model on ${name}…`, false, true);
+    try {
+      const res = await request;
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.detail || res.statusText);
+      show(body);
+      setStatus(`Done: ${body.filename}, ${body.seconds} s on CPU.`);
+    } catch (err) {
+      setStatus(`Error: ${err.message}`, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function stat(label, value, primary = false) {
+    return `<div class="stat${primary ? " primary" : ""}"><div class="label">${label}</div><div class="value">${value}</div></div>`;
+  }
+
+  function show(r) {
+    $("results").style.display = "block";
+    $("result-title").textContent = `2. Result: ${r.filename}`;
+    $("img-input").src = "data:image/png;base64," + r.input_png;
+    $("img-overlay").src = "data:image/png;base64," + r.overlay_png;
+    const hasTruth = Boolean(r.ground_truth_png);
+    $("fig-truth").style.display = hasTruth ? "block" : "none";
+    if (hasTruth) $("img-truth").src = "data:image/png;base64," + r.ground_truth_png;
+
+    let html = stat("Inundated area", `${fmt(r.inundated_area_km2, 3)} km²`, true)
+      + stat("Water share of valid area", r.water_fraction === null ? "–" : `${fmt(100 * r.water_fraction, 1)} %`)
+      + stat("Valid area analysed", `${fmt(r.valid_area_km2, 2)} km²`)
+      + stat("Tile size", `${r.width} × ${r.height} px`)
+      + stat("Mean pixel area", `${fmt(r.mean_pixel_area_m2, 1)} m²`);
+    if (hasTruth) {
+      html += stat("Hand-labelled water area", `${fmt(r.ground_truth_area_km2, 3)} km²`)
+        + stat("IoU on this tile", r.tile_iou === null ? "–" : fmt(r.tile_iou, 3));
+    }
+    $("stats").innerHTML = html;
+
+    const notes = [`Area = water pixels × each pixel's ground area from the GeoTIFF transform (${r.crs}); `
+      + `for lat/lon grids the pixel area is computed per row from its latitude. Nodata pixels are excluded.`];
+    if (r.converted_from_linear) notes.push("Input looked like linear backscatter and was converted to dB (10·log10).");
+    $("note").textContent = notes.join(" ");
+  }
+
+  // Upload: click or drag and drop.
+  function upload(file) {
+    if (!file) return;
+    const form = new FormData();
+    form.append("file", file);
+    run(fetch("/api/predict", { method: "POST", body: form }), file.name);
+  }
+  $("file").onchange = (e) => upload(e.target.files[0]);
+  const drop = $("drop");
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); upload(e.dataTransfer.files[0]); };
+
+  checkStatus();
+  loadSamples();
+</script>
+</body>
+</html>

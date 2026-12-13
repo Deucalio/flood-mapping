@@ -19,7 +19,7 @@ Sunday 13 December.
 | 3 | U-Net model + training loop + CPU smoke test | Done |
 | 4 | Evaluation: metrics, gap, figures, summary.md | Not started |
 | 5 | Colab notebook (resume-safe) | Done; conventional baseline ready to run |
-| 6 | Web demo (FastAPI, CPU) | Not started |
+| 6 | Web demo (FastAPI, CPU) | Done; waiting for the baseline checkpoint |
 
 ## Step 0: Repo setup (11 Dec 2026)
 
@@ -242,6 +242,24 @@ The final choice is Hamad's (see Open questions); Table 4 must be updated to the
 - Data, run folders, checkpoints and results all live on Drive under `MyDrive/fyp/`.
 - Runtime per run on a T4: **not measured yet**. The `seconds` column of each run's
   `log.csv` will give it; it will be recorded here once the first run reports it.
+
+## Step 6: Web demo (14 Dec 2026)
+
+- `app/inference.py`: reads the uploaded GeoTIFF (bands 1-2 = VV, VH), applies the same
+  NaN handling and normalisation as training, predicts in 512 x 512 windows on CPU, computes
+  the area per row from the GeoTIFF transform (latitude-aware for EPSG:4326), renders PNGs.
+- `app/main.py`: FastAPI. `GET /` page, `GET /api/status`, `GET /api/samples`,
+  `POST /api/predict` (upload), `POST /api/samples/{tile_id}` (bundled sample + hand label).
+- `app/static/index.html`: one page, no external resources (works offline): upload or sample
+  buttons; input | prediction | hand label side by side; area in km² and supporting numbers.
+- Bundled samples (official **test** split, so not seen in conventional training), chosen
+  for clear flooding and little nodata: Pakistan_849790 (66.8 % water in the label),
+  India_747992 (44.8 %), USA_905409 (17.0 %).
+- Tested with a throw-away smoke checkpoint (its predictions are meaningless): every
+  endpoint works, a 512 x 512 tile takes about 0.6 s on this PC's CPU, bad files get a clear
+  400 error. Tests in `tests/test_app.py` check the area maths (1 x 1 degree cell at the
+  equator = 12,363 km²; half that at 60 degrees N; constant in UTM) and the API.
+- How to run: [DEMO.md](../DEMO.md).
 
 ## Open questions for Hamad / supervisor
 
