@@ -29,9 +29,13 @@ pip install -r requirements.txt
 
 # Fetch a small sample for smoke tests. Never the full dataset locally.
 python scripts/download_data.py --out data/sen1floods11 --sample 11   # one tile per event
+
+python scripts/make_splits.py                       # rebuild results/splits/ (already committed)
+python -m pytest -q tests                          # unit tests
+python -m src.train --config configs/smoke.yaml    # CPU smoke test (1 epoch, 2 batches)
 ```
 
-Further commands (smoke training, tests, demo) are added here as each step lands.
+The web demo is documented in [DEMO.md](DEMO.md).
 
 ## Run on Google Colab (T4 GPU: real training)
 

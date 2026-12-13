@@ -15,10 +15,10 @@ Sunday 13 December.
 |---|---|---|
 | 0 | Repo setup (layout, requirements, .gitignore, README) | Done |
 | 1 | Data access: bucket verified, downloader, local sample | Done |
-| 2 | Dataset class, normalisation, conventional + event-wise + LOEO splits | Not started (plan awaiting approval) |
-| 3 | U-Net model + training loop + CPU smoke test | Not started |
+| 2 | Dataset class, normalisation, conventional + event-wise + LOEO splits | Done |
+| 3 | U-Net model + training loop + CPU smoke test | Done |
 | 4 | Evaluation: metrics, gap, figures, summary.md | Not started |
-| 5 | Colab notebook (resume-safe) | Not started |
+| 5 | Colab notebook (resume-safe) | Done; conventional baseline ready to run |
 | 6 | Web demo (FastAPI, CPU) | Not started |
 
 ## Step 0: Repo setup (11 Dec 2026)
@@ -126,7 +126,7 @@ Computed from the real per-event counts above:
 
 The final choice is Hamad's (see Open questions); Table 4 must be updated to the real numbers.
 
-## Plan for Steps 2-6 (awaiting Hamad's approval)
+## Plan for Steps 2-6 (approved 14 Dec 2026)
 
 **Step 2: data and splits** (`src/data.py`, `src/utils.py`, `scripts/make_splits.py`)
 - `Sen1Floods11Dataset`: reads the S1 tile (2 x 512 x 512, dB) and its label with rasterio.
@@ -176,6 +176,72 @@ The final choice is Hamad's (see Open questions); Table 4 must be updated to the
   converted to metres at each row's latitude; metre-based CRSs are used directly),
   and area in km². `GET /` serves a one-page HTML/JS frontend. 2-3 sample tiles in
   `app/samples/`. Model loaded once at start-up from a checkpoint path in config.
+
+## Decisions taken on 14 Dec 2026 (Hamad)
+
+1. Event-wise split: **360 / 42 / 44** tiles, 8 / 1 / 2 events (valid Sri-Lanka, test Nigeria +
+   Somalia). Pakistan stays in training there and gets its own LOEO fold.
+2. Conventional baseline: scored on the official `test` split (90 tiles); Bolivia (15 tiles)
+   reported separately, as in the Sen1Floods11 paper.
+3. NaN radar pixels are nodata; demo area uses each tile's latitude.
+4. Order changed for a live supervisor demo today (Mon 14 Dec): Steps 2+3, then Colab (5),
+   web demo (6), evaluation (4), then the LOEO loop with the Pakistan fold first.
+
+## Step 2: Dataset and splits (14 Dec 2026)
+
+- `src/data.py`: reads a tile, marks NaN radar pixels as nodata, clips VV to [-23, 0] dB and
+  VH to [-28, -5] dB, scales to [0, 1]. Training-only augmentation: random flips + 90-degree
+  rotations (`train.augment: basic | none`).
+- `scripts/make_splits.py` writes 13 manifests to `results/splits/` (one row per tile:
+  `tile_id, event, partition`) plus a count table per manifest (`summary_*.csv`).
+- **Conventional split leakage, confirmed:** 10 of the 11 events have tiles in train, valid
+  AND test. Only Bolivia is kept apart (its own `bolivia` partition).
+- **Event-wise split, real numbers:** train 360 tiles / 8 events, valid 42 / 1 (Sri-Lanka),
+  test 44 / 2 (Nigeria, Somalia).
+- **LOEO folds** (validation = next event alphabetically, wrapping round):
+
+| Test event | Valid event | Train | Valid | Test |
+|---|---|---|---|---|
+| Pakistan | Paraguay | 351 | 67 | 28 |
+| Bolivia | Ghana | 378 | 53 | 15 |
+| Ghana | India | 325 | 68 | 53 |
+| India | Mekong | 348 | 30 | 68 |
+| Mekong | Nigeria | 398 | 18 | 30 |
+| Nigeria | Pakistan | 400 | 28 | 18 |
+| Paraguay | Somalia | 353 | 26 | 67 |
+| Somalia | Spain | 390 | 30 | 26 |
+| Spain | Sri-Lanka | 374 | 42 | 30 |
+| Sri-Lanka | USA | 335 | 69 | 42 |
+| USA | Bolivia | 362 | 15 | 69 |
+
+- Tests (`tests/test_data.py`): no event in two partitions of any event-wise/LOEO manifest,
+  every tile exactly once, NaN radar -> nodata, existing nodata kept, normalisation
+  end-points, augmentation keeps image and label aligned, shapes/dtypes on a real tile.
+
+## Step 3: Model and training (14 Dec 2026)
+
+- `src/model.py`: `smp.Unet("resnet34", encoder_weights="imagenet", in_channels=2, classes=1)`,
+  24,433,233 parameters. Loss = BCE + soft Dice, both computed only on labelled pixels.
+- `src/train.py`: AdamW (lr 3e-4, weight decay 1e-4), cosine LR over 60 epochs, mixed precision
+  on GPU only, early stopping after 10 epochs without validation-IoU improvement, best
+  checkpoint kept. After training, the best checkpoint is scored on the test partition(s).
+- Resume-safe: a run folder with `DONE` is skipped; an unfinished run resumes from `last.pt`
+  (tested by simulating a disconnect after epoch 1: the rerun continued at epoch 2).
+- `src/metrics.py`: TP/FP/FN over valid pixels -> IoU, precision, recall, F1.
+- **CPU smoke test passes** on this PC: `python -m src.train --config configs/smoke.yaml`
+  (LOEO Pakistan fold on the 11 local tiles, 1 epoch, 2 batches, about 12 s). Its metrics are
+  meaningless (2 batches of training) and are not reported anywhere.
+- 41 unit tests pass (`python -m pytest -q tests`).
+
+## Step 5: Colab notebook (14 Dec 2026)
+
+- `notebooks/colab_run.ipynb`: settings, GPU check, mount Drive, clone/pull repo, install
+  `segmentation-models-pytorch` + `rasterio` (everything else is preinstalled on Colab),
+  download data to Drive once and copy it to the local disk, then conventional baseline ->
+  evaluation -> all LOEO folds -> evaluation, plus a progress cell.
+- Data, run folders, checkpoints and results all live on Drive under `MyDrive/fyp/`.
+- Runtime per run on a T4: **not measured yet**. The `seconds` column of each run's
+  `log.csv` will give it; it will be recorded here once the first run reports it.
 
 ## Open questions for Hamad / supervisor
 
