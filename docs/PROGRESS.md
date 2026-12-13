@@ -17,9 +17,10 @@ Sunday 13 December.
 | 1 | Data access: bucket verified, downloader, local sample | Done |
 | 2 | Dataset class, normalisation, conventional + event-wise + LOEO splits | Done |
 | 3 | U-Net model + training loop + CPU smoke test | Done |
-| 4 | Evaluation: metrics, gap, figures, summary.md | Not started |
+| 4 | Evaluation: metrics, gap, figures, summary.md | Code done; waiting for the baseline run |
 | 5 | Colab notebook (resume-safe) | Done; conventional baseline ready to run |
 | 6 | Web demo (FastAPI, CPU) | Done; waiting for the baseline checkpoint |
+| E | LOEO loop, Pakistan fold first, resume-safe | Code done; runs after the baseline (notebook cell 9) |
 
 ## Step 0: Repo setup (11 Dec 2026)
 
@@ -242,6 +243,29 @@ The final choice is Hamad's (see Open questions); Table 4 must be updated to the
 - Data, run folders, checkpoints and results all live on Drive under `MyDrive/fyp/`.
 - Runtime per run on a T4: **not measured yet**. The `seconds` column of each run's
   `log.csv` will give it; it will be recorded here once the first run reports it.
+
+## Step 4: Evaluation (14 Dec 2026)
+
+- `python -m src.evaluate --runs-dir RUNS --out-dir results --data-root DATA` reads every finished
+  run (`DONE`), skips smoke runs, and writes:
+  - `metrics_conventional.csv`, `metrics_eventwise.csv`, `metrics_loeo.csv`
+  - `generalisation_gap.csv`: conventional `test` IoU - mean LOEO held-out IoU. Until all 11
+    folds are done it is labelled **PARTIAL** in both the CSV and summary.md.
+  - `summary.md`: all tables; every number is read from the run CSVs.
+  - `figures/`: training curves per run (loss and validation IoU in two panels), the LOEO bar
+    chart with the conventional IoU as a reference line, and example grids (VV | ground truth |
+    prediction) for the conventional run and the Pakistan fold. Example tiles are chosen by a
+    fixed rule: the wettest labelled tile of each event, then the next wettest.
+- Tested on fake run folders in a temp directory (nothing written to `results/`); figures
+  were rendered and checked visually for overlapping labels.
+
+## Step E: LOEO loop (14 Dec 2026)
+
+- `python -m src.train --config configs/loeo.yaml --fold all ...` runs the folds in
+  `splits.loeo_order` from `configs/base.yaml`: **Pakistan first**, then Bolivia, Ghana, India,
+  Mekong, Nigeria, Paraguay, Somalia, Spain, Sri-Lanka, USA.
+- Resume-safe like every run: finished folds are skipped and an interrupted fold resumes
+  from its last epoch. Notebook cell 9.
 
 ## Step 6: Web demo (14 Dec 2026)
 
