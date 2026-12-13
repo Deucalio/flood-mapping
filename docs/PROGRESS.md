@@ -17,9 +17,9 @@ Sunday 13 December.
 | 1 | Data access: bucket verified, downloader, local sample | Done |
 | 2 | Dataset class, normalisation, conventional + event-wise + LOEO splits | Done |
 | 3 | U-Net model + training loop + CPU smoke test | Done |
-| 4 | Evaluation: metrics, gap, figures, summary.md | Code done; waiting for the baseline run |
+| 4 | Evaluation: metrics, gap, figures, summary.md | Baseline evaluated; gap waits for LOEO |
 | 5 | Colab notebook (resume-safe) | Done; conventional baseline ready to run |
-| 6 | Web demo (FastAPI, CPU) | Done; waiting for the baseline checkpoint |
+| 6 | Web demo (FastAPI, CPU) | Done; runs with the baseline checkpoint |
 | E | LOEO loop, Pakistan fold first, resume-safe | Code done; runs after the baseline (notebook cell 9) |
 
 ## Step 0: Repo setup (11 Dec 2026)
@@ -285,6 +285,45 @@ The final choice is Hamad's (see Open questions); Table 4 must be updated to the
   equator = 12,363 km²; half that at 60 degrees N; constant in UTM) and the API.
 - How to run: [DEMO.md](../DEMO.md).
 
+## Conventional baseline: first real results (Colab T4, 14 Dec 2026)
+
+Source: Colab output of notebook cell 7 and `results/summary.md` (cell 8), pasted by Hamad.
+
+- Training: early stopping ended the run after **17 epochs**; best validation IoU **0.6434** at
+  **epoch 7** (`best.pt`). Validation IoU was noisy (0.40-0.64 between epochs).
+- **T4 time: 10-12 s per epoch** (one epoch 17 s), 17 epochs in total, plus a one-off download
+  of the ImageNet encoder weights. Measured, not estimated.
+
+| Test set | IoU | Precision | Recall | F1 | Mean tile IoU | Tiles (IoU undefined) |
+|---|---|---|---|---|---|---|
+| Official `test` (within-dataset) | **0.6562** | 0.8453 | 0.7457 | 0.7924 | 0.3672 | 90 (5) |
+| `bolivia` (event never seen in training) | 0.6728 | 0.8568 | 0.7580 | 0.8044 | 0.4239 | 15 (0) |
+
+Observations (to discuss, not conclusions):
+- Precision > recall: the model misses more water than it falsely adds. CLAUDE.md weights
+  recall higher, so this matters for the mitigation phase.
+- Mean tile IoU (0.37) is far below aggregate IoU (0.66): large, clearly flooded tiles are
+  segmented well, many tiles with little or ambiguous water are not.
+- Bolivia scores slightly higher than the within-dataset test set. It is one event of 15 tiles,
+  so this says little on its own; the LOEO folds measure the gap properly.
+
+### Demo samples with the baseline checkpoint (this PC, CPU)
+
+Checked through both the demo and the evaluation code paths (identical results), so this is the
+model, not a demo bug:
+
+| Sample | Predicted area | Hand-labelled area | Tile IoU | Median VV, water vs dry |
+|---|---|---|---|---|
+| USA_905409 | 3.339 km² | 3.463 km² | 0.924 | -20.3 vs -11.0 dB |
+| Pakistan_849790 | 1.863 km² | 14.460 km² | 0.118 | -10.0 vs -8.2 dB |
+| India_747992 | 0.842 km² | 10.516 km² | 0.078 | -13.0 vs -9.0 dB |
+
+On the Pakistan and India tiles the labelled water is barely darker than dry land in the radar
+(open water is normally far darker, as in the USA tile). This is likely shallow water among
+vegetation or crops, which radar shows poorly, labelled with help from optical imagery. The model
+cannot see it, and this is exactly the kind of case the cross-region question is about.
+About 0.5-0.7 s per tile on CPU.
+
 ## Open questions for Hamad / supervisor
 
 1. **Pakistan in Sen1Floods11 (still open, for the thesis text).** Pakistan has 28
@@ -296,7 +335,9 @@ The final choice is Hamad's (see Open questions); Table 4 must be updated to the
 3. ~~Fixed event-wise split~~: decided 14 Dec (360 / 42 / 44).
 4. **Repo visibility.** The GitHub repo is private; Colab clones it with a `GITHUB_TOKEN`
    secret, or Hamad makes the repo public.
-5. **T4 runtime per run**: to be filled in from the first real `log.csv`.
+5. ~~T4 runtime~~: measured, see "Conventional baseline: first real results".
+6. **Demo samples.** The model scores poorly on 2 of the 3 bundled samples (see below).
+   Keep them (honest), or re-pick by a stated rule from `per_tile_test.csv`?
 
 ## How to continue (for a new Claude session or a group member)
 
