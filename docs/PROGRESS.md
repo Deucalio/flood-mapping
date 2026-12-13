@@ -287,18 +287,16 @@ The final choice is Hamad's (see Open questions); Table 4 must be updated to the
 
 ## Open questions for Hamad / supervisor
 
-1. **Pakistan in Sen1Floods11.** Pakistan has 28 hand-labelled tiles. RQ 5.3 must change
-   from "absent from training data" to something like "under-represented, and only one
-   event; 2022 and 2025 events are absent". With LOEO we can also report the Pakistan
-   fold separately (train without Pakistan, test on Pakistan), which directly answers
-   how the model does on unseen Pakistani flooding.
-2. **Conventional test set.** Should the within-dataset number use only the official
-   `test` (90 tiles), or `test` + `bolivia`? Proposed default: official `test` only, with
-   Bolivia reported separately, since that is how the Sen1Floods11 paper reports it.
-
-3. **Fixed event-wise split (Step 2 b-i).** Pick one of the real 8/1/2 options above.
-   Recommended: 360 / 42 / 44 (valid Sri-Lanka, test Nigeria + Somalia), the closest to
-   Table 4, which keeps Pakistan in training so it is covered by its own LOEO fold instead.
+1. **Pakistan in Sen1Floods11 (still open, for the thesis text).** Pakistan has 28
+   hand-labelled tiles, so RQ 5.3 must change from "absent from training data" to something
+   like "represented by a single small event; the 2022 and 2025 floods are absent". The
+   Pakistan LOEO fold (train without Pakistan, test on it) answers how the model does on
+   unseen Pakistani flooding.
+2. ~~Conventional test set~~: decided 14 Dec (official `test`; Bolivia reported separately).
+3. ~~Fixed event-wise split~~: decided 14 Dec (360 / 42 / 44).
+4. **Repo visibility.** The GitHub repo is private; Colab clones it with a `GITHUB_TOKEN`
+   secret, or Hamad makes the repo public.
+5. **T4 runtime per run**: to be filled in from the first real `log.csv`.
 
 ## How to continue (for a new Claude session or a group member)
 
