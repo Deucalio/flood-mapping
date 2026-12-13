@@ -1,0 +1,14 @@
+# CPU smoke test on the local sample (one tile per event): checks the whole training
+# path end to end in seconds. Its numbers mean nothing and are never reported.
+inherit: loeo.yaml
+run_name: smoke_{fold}
+fold: Pakistan                        # default fold when --fold is not given
+data:
+  drop_missing_tiles: true
+model:
+  encoder_weights: null               # no ImageNet download needed offline
+train:
+  batch_size: 2
+  max_epochs: 1
+  max_batches_per_epoch: 2
+  num_workers: 0

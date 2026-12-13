@@ -1,0 +1,8 @@
+# Protocol (b-ii): leave-one-event-out. One run per fold; pick the fold with
+# --fold <Event>, or --fold all to run every fold in splits.loeo_order (resume-safe).
+inherit: base.yaml
+run_name: loeo_{fold}
+protocol:
+  name: loeo
+  manifest: loeo_{fold}.csv
+  test_partitions: [test]

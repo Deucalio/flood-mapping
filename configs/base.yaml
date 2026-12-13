@@ -1,0 +1,50 @@
+# Shared settings for every experiment. Experiment configs `inherit: base.yaml`
+# and override ONLY the variable that experiment changes.
+
+seed: 42
+
+data:
+  data_root: data/sen1floods11        # overridden on Colab with --data-root
+  splits_dir: results/splits          # split manifests (committed to git)
+  # dB clip ranges, then scaled to [0, 1]  (CLAUDE.md, "Data")
+  normalisation:
+    vv_range: [-23.0, 0.0]
+    vh_range: [-28.0, -5.0]
+  drop_missing_tiles: false           # true only for the local smoke test
+
+# Event lists for the split manifests (scripts/make_splits.py).
+splits:
+  eventwise:                          # fixed 8/1/2-event split, agreed 14 Dec 2026
+    valid_events: [Sri-Lanka]
+    test_events: [Nigeria, Somalia]
+  # LOEO folds run in this order (Pakistan first, as agreed); validation event of
+  # each fold = next event alphabetically (src/data.py: loeo_validation_event).
+  loeo_order: [Pakistan, Bolivia, Ghana, India, Mekong, Nigeria, Paraguay, Somalia, Spain, Sri-Lanka, USA]
+
+protocol:
+  name: conventional                  # conventional | eventwise | loeo
+  manifest: conventional.csv          # file in splits_dir ({fold} filled in for LOEO)
+  test_partitions: [test]             # partitions scored after training
+
+model:
+  architecture: unet
+  encoder: resnet34
+  encoder_weights: imagenet           # null = random init (offline smoke test)
+  in_channels: 2                      # VV, VH
+  classes: 1                          # one water logit
+
+loss:
+  bce_weight: 1.0
+  dice_weight: 1.0
+
+train:
+  batch_size: 8
+  max_epochs: 60
+  early_stopping_patience: 10         # epochs without validation-IoU improvement
+  lr: 0.0003
+  weight_decay: 0.0001
+  num_workers: 2
+  amp: true                           # mixed precision; used only on a CUDA GPU
+  augment: basic                      # basic (flips + 90-degree rotations) | none
+  max_batches_per_epoch: null         # limit for smoke tests; null = all
+  threshold: 0.5                      # sigmoid probability -> water

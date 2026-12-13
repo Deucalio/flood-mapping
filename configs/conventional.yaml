@@ -1,0 +1,9 @@
+# Protocol (a): CONVENTIONAL within-dataset baseline.
+# Official Sen1Floods11 split; events are shared across train/valid/test on purpose,
+# to measure the inflated "within-dataset" IoU. Bolivia is scored separately.
+inherit: base.yaml
+run_name: conventional
+protocol:
+  name: conventional
+  manifest: conventional.csv
+  test_partitions: [test, bolivia]

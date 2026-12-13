@@ -1,0 +1,7 @@
+# Protocol (b-i): one fixed EVENT-WISE split (valid Sri-Lanka; test Nigeria + Somalia).
+inherit: base.yaml
+run_name: eventwise
+protocol:
+  name: eventwise
+  manifest: eventwise.csv
+  test_partitions: [test]
