@@ -17,10 +17,10 @@ Sunday 13 December.
 | 1 | Data access: bucket verified, downloader, local sample | Done |
 | 2 | Dataset class, normalisation, conventional + event-wise + LOEO splits | Done |
 | 3 | U-Net model + training loop + CPU smoke test | Done |
-| 4 | Evaluation: metrics, gap, figures, summary.md | Baseline evaluated; gap waits for LOEO |
+| 4 | Evaluation: metrics, gap, figures, summary.md | Done (all 12 runs) |
 | 5 | Colab notebook (resume-safe) | Done; conventional baseline ready to run |
 | 6 | Web demo (FastAPI, CPU) | Done; runs with the baseline checkpoint |
-| E | LOEO loop, Pakistan fold first, resume-safe | Code done; runs after the baseline (notebook cell 9) |
+| E | LOEO loop, Pakistan fold first, resume-safe | Done: 11 / 11 folds |
 
 ## Step 0: Repo setup (11 Dec 2026)
 
@@ -323,6 +323,59 @@ On the Pakistan and India tiles the labelled water is barely darker than dry lan
 vegetation or crops, which radar shows poorly, labelled with help from optical imagery. The model
 cannot see it, and this is exactly the kind of case the cross-region question is about.
 About 0.5-0.7 s per tile on CPU.
+
+## LOEO results and the generalisation gap (Colab T4, 14 Dec 2026)
+
+Source: `results/summary.md`, `results/metrics_loeo.csv` and `results/generalisation_gap.csv`, all
+written by `python -m src.evaluate` on Colab (notebook cell 10) and copied into the repo.
+
+| Held-out event | IoU | Precision | Recall | F1 | Mean tile IoU | Tiles | Best epoch |
+|---|---|---|---|---|---|---|---|
+| Mekong | 0.8129 | 0.8407 | 0.9609 | 0.8968 | 0.5978 | 30 | 4 |
+| Nigeria | 0.7530 | 0.9527 | 0.7822 | 0.8591 | 0.3950 | 18 | 13 |
+| Spain | 0.7357 | 0.8302 | 0.8660 | 0.8477 | 0.4708 | 30 | 14 |
+| Bolivia | 0.7100 | 0.7594 | 0.9160 | 0.8304 | 0.4792 | 15 | 12 |
+| Sri-Lanka | 0.6511 | 0.7551 | 0.8254 | 0.7887 | 0.3997 | 42 | 5 |
+| Ghana | 0.6337 | 0.7835 | 0.7682 | 0.7758 | 0.3616 | 53 | 12 |
+| Paraguay | 0.5653 | 0.6538 | 0.8068 | 0.7223 | 0.4041 | 67 | 20 |
+| USA | 0.5379 | 0.6527 | 0.7536 | 0.6995 | 0.3451 | 69 | 7 |
+| India | 0.5137 | 0.8532 | 0.5635 | 0.6788 | 0.2443 | 68 | 14 |
+| **Pakistan** | **0.3664** | 0.6297 | 0.4670 | 0.5363 | 0.2478 | 28 | 19 |
+| Somalia | 0.2586 | 0.3887 | 0.4359 | 0.4109 | 0.1312 | 26 | 10 |
+
+**Headline (as defined in CLAUDE.md):**
+- Conventional (within-dataset) test IoU: **0.6562**
+- Mean LOEO held-out IoU over the 11 events: **0.5944** (std 0.1692, median 0.6337)
+- **Generalisation gap = 0.0618 IoU**
+
+Additional numbers computed from the same CSVs (TP/FP/FN of `metrics_loeo.csv`):
+- Pooled LOEO IoU over all 446 held-out tiles (each pixel weighted equally, not each event):
+  **0.6210** (precision 0.7640, recall 0.7684), i.e. 0.0352 below the conventional number.
+- 7 of 11 held-out events score below the conventional IoU; range 0.2586 (Somalia) to 0.8129 (Mekong).
+
+**How to read this (for the presentation and Ch. 4 discussion):**
+1. The *average* gap is small (about 0.06), but the *spread* across events is large (0.26 to
+   0.81). The headline is not "the model fails on new events", it is "performance on a new event
+   is unpredictable": good on some, poor on others. Pakistan (0.37) and Somalia (0.26) are
+   the weakest.
+2. **Pakistan is the second-worst held-out event.** That directly supports the project's
+   motivation (a model trained elsewhere does poorly on Pakistani flooding).
+3. **Confound: training-set size differs between protocols.** Every LOEO model trained on more
+   tiles (325-400, mean 364.9) than the conventional model (252), because LOEO uses all other
+   events while the official split keeps 89 + 90 + 15 tiles out of training. More training data
+   favours LOEO, so the measured gap is probably an *underestimate*. Must be stated as a
+   limitation. Bolivia shows the effect: unseen in both protocols, it scores 0.6728 with the
+   conventional model and 0.7100 with its LOEO model.
+4. The two numbers are computed on different test sets (90 mixed-event tiles vs each event in
+   turn), so the gap compares protocols, not the same tiles.
+5. India was not resumed: its log runs 24 epochs without a break (the Colab output display froze,
+   training did not stop). Every fold ran uninterrupted.
+
+**Possible follow-ups (not done; ask Hamad first):**
+- Like-for-like per-event comparison: conventional IoU per event from
+  `runs/conventional/per_tile_test.csv` against the same event's LOEO IoU.
+- A size-matched control (conventional training capped to the same tile count, or LOEO
+  subsampled to 252 tiles) to remove the training-size confound.
 
 ## Open questions for Hamad / supervisor
 

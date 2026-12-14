@@ -199,15 +199,18 @@ def plot_loeo_bars(metrics: pd.DataFrame, gap: dict, out_path: Path) -> None:
     fig, ax = plt.subplots(figsize=(11, 4.2), dpi=150)
     bars = ax.bar(loeo.fold, loeo.iou, color=BLUE, width=0.62, edgecolor="white", linewidth=2)
     for bar, value in zip(bars, loeo.iou):
-        ax.text(bar.get_x() + bar.get_width() / 2, value + 0.012, f"{value:.2f}", ha="center", color=INK, fontsize=8)
+        ax.text(bar.get_x() + bar.get_width() / 2, value + 0.012, f"{value:.2f}", ha="center", color=INK, fontsize=8,
+                bbox=dict(facecolor="white", edgecolor="none", pad=1))
     # Reference lines, labelled in the right margin so they never collide with bar labels.
     edge = ax.get_yaxis_transform()   # x in axes units, y in data units
     ax.axhline(gap["conventional_iou"], color=INK, linestyle="--", linewidth=1.2)
-    ax.text(1.01, gap["conventional_iou"], f"Conventional\n(within-dataset)\n{gap['conventional_iou']:.2f}",
-            transform=edge, va="center", color=INK, fontsize=8)
+    # Conventional label sits above its line and the LOEO label below its own, so the two
+    # never overlap even when the lines are close together.
+    ax.text(1.01, gap["conventional_iou"] + 0.01, f"Conventional\n(within-dataset) {gap['conventional_iou']:.2f}",
+            transform=edge, va="bottom", color=INK, fontsize=8)
     ax.axhline(gap["loeo_mean_iou"], color=MUTED, linestyle=":", linewidth=1.2)
-    ax.text(1.01, gap["loeo_mean_iou"], f"Mean LOEO\n{gap['loeo_mean_iou']:.2f}",
-            transform=edge, va="center", color=MUTED, fontsize=8)
+    ax.text(1.01, gap["loeo_mean_iou"] - 0.01, f"Mean LOEO {gap['loeo_mean_iou']:.2f}",
+            transform=edge, va="top", color=MUTED, fontsize=8)
     ax.set_ylim(0, 1.05)
     ax.set_ylabel("IoU on held-out event", color=INK)
     title = f"Leave-one-event-out IoU per held-out event (gap = {gap['gap']:.2f})"
@@ -266,7 +269,7 @@ def plot_examples(run_dir: Path, data_root: Path, out_path: Path, n: int = 8, pa
             ax.axis("off")
     fig.tight_layout()
     fig.text(0.01, 0.0, f"{run_dir.name}, {partition} split. Blue = water, grey = nodata. "
-             "Tiles: wettest labelled tile per event.", fontsize=8, color=MUTED, ha="left", va="top")
+             "Tiles: wettest labelled tile of each event first, then the next wettest.", fontsize=8, color=MUTED, ha="left", va="top")
     fig.savefig(out_path, bbox_inches="tight")
     plt.close(fig)
     return tiles
